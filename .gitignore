@@ -1,0 +1,12 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+.vite/
+.env
+.env.*
+!.env.example
+*.local
+*.log
+images/COGNEX_Useless_Product_Images.zip
