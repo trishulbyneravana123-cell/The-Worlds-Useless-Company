@@ -930,6 +930,21 @@ button:not(.checkout-close):not(.profile-close):not(.product-image):active {
   box-shadow: 0 0 0 3px rgba(216, 176, 110, 0.34), 0 0 18px rgba(216, 176, 110, 0.18);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  :is(small, .eyebrow, .section-meta span, .section-number, .product-tag, .caption-number, .product-price, .useless-score, .summary-heading span, .profile-orders-heading > span, .profile-order-top time, .footer-note) {
+    display: inline-block;
+    position: relative;
+    z-index: 2;
+    transform-origin: center;
+    transition: transform 180ms ease, text-shadow 180ms ease;
+  }
+
+  :is(small, .eyebrow, .section-meta span, .section-number, .product-tag, .caption-number, .product-price, .useless-score, .summary-heading span, .profile-orders-heading > span, .profile-order-top time, .footer-note):hover {
+    transform: scale(1.14);
+    text-shadow: 0 2px 10px rgba(148, 105, 43, 0.24);
+  }
+}
+
 .bag-icon.is-receiving {
   animation: bag-receive 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
