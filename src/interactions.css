@@ -131,7 +131,7 @@
 .checkout-top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--line-light); padding-bottom: 17px; }
 .checkout-close { width: 42px; height: 42px; border: 1px solid var(--line-light); border-radius: 50%; background: transparent; font-size: 23px; cursor: pointer; }
 .checkout-close:hover { background: var(--lime); }
-.cart-close,.profile-close,.checkout-close,.dialog-close { display: grid; place-items: center; padding: 0; text-align: center; line-height: 1; }
+.cart-close,.profile-close,.checkout-close,.dialog-close { display: grid; place-items: center; padding: 0 0 2px; text-align: center; line-height: 1; }
 .checkout-heading { max-width: 480px; padding: 40px 0 26px; }
 .checkout-heading .eyebrow { color: var(--grey-dark); }
 .checkout-heading h2,.checkout-confirmation h2 { margin: 15px 0; font: 500 clamp(48px,7vw,76px)/.9 var(--sans); letter-spacing: -.055em; }
