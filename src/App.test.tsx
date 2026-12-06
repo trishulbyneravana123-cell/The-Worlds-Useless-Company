@@ -31,7 +31,7 @@ describe('THE USELESSÂ® storefront interactions', () => {
     const user = userEvent.setup()
     const view = render(<App />)
     await user.click(screen.getByRole('button', { name: 'Add Premium Air to bag' }))
-    expect(JSON.parse(localStorage.getItem('the-useless-cart-v1') ?? '{}')).toEqual({ air: 1 })
+    expect(JSON.parse(window.localStorage.getItem('the-useless-cart-v1') ?? '{}')).toEqual({ air: 1 })
     view.unmount()
     render(<App />)
     expect(screen.getByRole('button', { name: /Open shopping bag, 1 item/ })).toBeTruthy()
@@ -48,6 +48,28 @@ describe('THE USELESSÂ® storefront interactions', () => {
     await user.click(within(dialog).getByRole('button', { name: /Add to bag/ }))
     expect(screen.getByRole('button', { name: /Open shopping bag, 1 item/ })).toBeTruthy()
     await waitFor(() => expect(dialog.hasAttribute('open')).toBe(false))
+  })
+
+  it('lets shoppers set a product quantity before adding it from details', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getAllByRole('button', { name: /^Details/ })[0])
+    const dialog = screen.getByRole('dialog', { name: 'Bottled Silence' })
+
+    await user.click(within(dialog).getByRole('button', { name: 'Increase quantity' }))
+    expect(within(dialog).getByLabelText('Selected quantity').textContent).toBe('2')
+    expect(within(dialog).getByText('₹1,998')).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: /Add 2 to bag/ }))
+    expect(screen.getByRole('button', { name: /Open shopping bag, 2 items/ })).toBeTruthy()
+  })
+
+  it('keeps the newsletter form explicitly local and does not send an address', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(screen.getByRole('textbox', { name: 'Your email address' }), 'reader@example.test')
+    await user.click(screen.getByRole('button', { name: /Keep me posted/ }))
+    expect(screen.getByText('There is no mailing list. Your inbox is safe.')).toBeTruthy()
+    expect(window.localStorage.getItem('reader@example.test')).toBeNull()
   })
 
   it('opens the featured product details when its image is clicked', async () => {
@@ -138,8 +160,8 @@ describe('THE USELESSÂ® storefront interactions', () => {
     await user.click(screen.getByRole('radio', { name: 'Card · demo' }))
     await user.click(screen.getByRole('button', { name: /Place my fictional order/ }))
     expect(screen.getByText(/No money moved/)).toBeTruthy()
-    expect(JSON.parse(localStorage.getItem('the-useless-orders-v1') ?? '[]')[0].paymentMethod).toBe('card')
-    expect(JSON.parse(localStorage.getItem('the-useless-cart-v1') ?? '{}')).toEqual({})
+    expect(JSON.parse(window.localStorage.getItem('the-useless-orders-v1') ?? '[]')[0].paymentMethod).toBe('card')
+    expect(JSON.parse(window.localStorage.getItem('the-useless-cart-v1') ?? '{}')).toEqual({})
     await user.click(screen.getByRole('button', { name: /Return to beautiful pointlessness/ }))
     expect(screen.queryByText('YOUR IMAGINARY ORDER')).toBeNull()
   })
@@ -171,7 +193,9 @@ describe('THE USELESSÂ® storefront interactions', () => {
     await user.click(within(recommendation).getByRole('button', { name: 'Add Emotional Support Rock to bag' }))
     await user.click(screen.getByRole('button', { name: /Open shopping bag, 2 items/ }))
     const bag = screen.getByRole('dialog', { name: /Your bag/ })
-    expect(within(bag).getByText(/599/, { selector: '.cart-row-end b' })).toBeTruthy()
+    const rockRow = within(bag).getByText('Emotional Support Rock').closest('.cart-row') as HTMLElement
+    const rockQuantity = Number(rockRow.querySelector('.quantity-control span')?.textContent)
+    expect(rockRow.querySelector('.cart-row-end b')?.textContent).toBe(`₹${(599 * rockQuantity).toLocaleString('en-IN')}`)
     await user.click(within(bag).getByRole('button', { name: /Continue to demo checkout/ }))
     expect(screen.getByText('YOUR IMAGINARY ORDER')).toBeTruthy()
     expect(screen.getByText(/no payment is collected/i)).toBeTruthy()
@@ -215,8 +239,8 @@ describe('THE USELESSÂ® storefront interactions', () => {
     await user.type(within(profile).getByRole('textbox', { name: 'Email address' }), 'ada@example.test')
     await user.click(within(profile).getByRole('button', { name: 'Sign in locally' }))
     expect(within(profile).getByText('Ada Shopper')).toBeTruthy()
-    expect(JSON.parse(localStorage.getItem('the-useless-profile-v1') ?? '{}')).toEqual({ name: 'Ada Shopper', email: 'ada@example.test' })
-    expect(localStorage.getItem('the-useless-demo-session-v1')).toBe('signed-in')
+    expect(JSON.parse(window.localStorage.getItem('the-useless-profile-v1') ?? '{}')).toEqual({ name: 'Ada Shopper', email: 'ada@example.test' })
+    expect(window.localStorage.getItem('the-useless-demo-session-v1')).toBe('signed-in')
     expect(within(header).getByRole('button', { name: 'Open account' })).toBeTruthy()
 
     view.unmount()
@@ -227,7 +251,7 @@ describe('THE USELESSÂ® storefront interactions', () => {
     const reopenedProfile = screen.getByRole('dialog', { name: 'Your profile' })
     expect(within(reopenedProfile).getByText('Ada Shopper')).toBeTruthy()
     await user.click(within(reopenedProfile).getByRole('button', { name: 'Sign out' }))
-    expect(localStorage.getItem('the-useless-demo-session-v1')).toBeNull()
+    expect(window.localStorage.getItem('the-useless-demo-session-v1')).toBeNull()
     expect(within(reopenedHeader).getByRole('button', { name: 'Sign in' })).toBeTruthy()
   })
 
@@ -254,7 +278,7 @@ describe('THE USELESSÂ® storefront interactions', () => {
     }
     expect(within(profile).getByText('Delivery complete. Nothing arrived.')).toBeTruthy()
     expect(within(profile).queryByRole('button', { name: 'Advance demo tracking' })).toBeNull()
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('the-useless-orders-v1') ?? '[]')[0].trackingStep).toBe(3))
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('the-useless-orders-v1') ?? '[]')[0].trackingStep).toBe(3))
   })
 
   it('keeps Shop, Our philosophy, and Discover in the main navigation', () => {
@@ -309,7 +333,7 @@ describe('THE USELESSÂ® storefront interactions', () => {
     expect(addButton.classList.contains('is-added')).toBe(true)
 
     await user.click(screen.getByRole('button', { name: 'Atmosphere' }))
-    expect(screen.getByText('2 objects of questionable value')).toBeTruthy()
+    expect(screen.getByText('Showing 3 of 10 objects')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Remove Atmosphere filter' })).toBeTruthy()
     const resetBtn = screen.getByRole('button', { name: /Reset filters/ })
     expect(resetBtn).toBeTruthy()

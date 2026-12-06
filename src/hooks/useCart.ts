@@ -6,7 +6,7 @@ type Cart = Record<string, number>
 
 function readCart(): Cart {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw) as Record<string, unknown>
     return Object.fromEntries(Object.entries(parsed).filter(([id, qty]) =>
@@ -19,7 +19,13 @@ function readCart(): Cart {
 
 export function useCart() {
   const [items, setItems] = useState<Cart>(readCart)
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)) }, [items])
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+    } catch {
+      // The cart still works for this visit when browser storage is unavailable.
+    }
+  }, [items])
 
   const count = useMemo(() => Object.values(items).reduce((sum, quantity) => sum + quantity, 0), [items])
   const subtotal = useMemo(() => products.reduce((sum, product) => sum + product.price * (items[product.id] ?? 0), 0), [items])

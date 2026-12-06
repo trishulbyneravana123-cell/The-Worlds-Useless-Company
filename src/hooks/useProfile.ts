@@ -30,7 +30,7 @@ function isPaymentMethod(value: unknown): value is PaymentMethod {
 
 function readProfile(): ProfileDetails {
   try {
-    const raw = localStorage.getItem(PROFILE_KEY)
+    const raw = window.localStorage.getItem(PROFILE_KEY)
     if (!raw) return defaultProfile
     const value = JSON.parse(raw) as Partial<ProfileDetails>
     return {
@@ -44,7 +44,7 @@ function readProfile(): ProfileDetails {
 
 function readOrders(): OrderHistoryEntry[] {
   try {
-    const raw = localStorage.getItem(ORDERS_KEY)
+    const raw = window.localStorage.getItem(ORDERS_KEY)
     if (!raw) return []
     const value: unknown = JSON.parse(raw)
     if (!Array.isArray(value)) return []
@@ -53,12 +53,14 @@ function readOrders(): OrderHistoryEntry[] {
       const entry = order as Partial<OrderHistoryEntry>
       return typeof entry.id === 'string'
         && typeof entry.date === 'string'
+        && Number.isFinite(Date.parse(entry.date))
         && typeof entry.subtotal === 'number'
         && Number.isFinite(entry.subtotal)
         && typeof entry.total === 'number'
         && Number.isFinite(entry.total)
         && Boolean(entry.items)
         && typeof entry.items === 'object'
+        && !Array.isArray(entry.items)
     }).map((order) => ({
       ...order,
       items: Object.fromEntries(Object.entries(order.items).filter(([id, quantity]) =>
@@ -74,7 +76,7 @@ function readOrders(): OrderHistoryEntry[] {
 
 function readSignedIn(): boolean {
   try {
-    return localStorage.getItem(DEMO_SESSION_KEY) === 'signed-in'
+    return window.localStorage.getItem(DEMO_SESSION_KEY) === 'signed-in'
   } catch {
     return false
   }
@@ -86,16 +88,28 @@ export function useProfile() {
   const [signedIn, setSignedIn] = useState(readSignedIn)
 
   useEffect(() => {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+    try {
+      window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+    } catch {
+      // Profile details remain available in memory for this visit.
+    }
   }, [profile])
 
   useEffect(() => {
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(orders))
+    try {
+      window.localStorage.setItem(ORDERS_KEY, JSON.stringify(orders))
+    } catch {
+      // Order history remains available in memory for this visit.
+    }
   }, [orders])
 
   useEffect(() => {
-    if (signedIn) localStorage.setItem(DEMO_SESSION_KEY, 'signed-in')
-    else localStorage.removeItem(DEMO_SESSION_KEY)
+    try {
+      if (signedIn) window.localStorage.setItem(DEMO_SESSION_KEY, 'signed-in')
+      else window.localStorage.removeItem(DEMO_SESSION_KEY)
+    } catch {
+      // Sign-in remains active in memory for this visit.
+    }
   }, [signedIn])
 
   const saveProfile = useCallback((details: ProfileDetails) => setProfile(details), [])

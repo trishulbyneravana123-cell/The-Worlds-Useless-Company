@@ -17,9 +17,9 @@
   --line-on-dark: rgba(246, 239, 228, 0.16);
   --line-light: rgba(33, 27, 22, 0.14);
 
-  --sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --serif: 'Playfair Display', Georgia, serif;
-  --mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
+  --sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --serif: 'Fraunces', Georgia, serif;
+  --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
   --pad: clamp(20px, 5vw, 84px);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -3674,7 +3674,7 @@ dd {
 .checkout-form legend {
   padding: 0 5px;
   color: var(--grey-dark);
-  font: 8px var(--mono);
+  font: 12px/1.4 var(--mono);
   letter-spacing: 0.06em;
 }
 
@@ -3682,34 +3682,34 @@ dd {
   display: grid;
   gap: 5px;
   color: var(--grey-dark);
-  font: 9px var(--mono);
+  font: 14px/1.5 var(--sans);
 }
 
 .checkout-form input:not([type="radio"]) {
-  min-height: 38px;
-  padding: 8px 10px;
+  min-height: 46px;
+  padding: 10px 12px;
   border: 1px solid var(--line-light);
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.4);
   color: var(--ink);
-  font: 12px var(--sans);
+  font: 16px/1.4 var(--sans);
 }
 
 .checkout-form fieldset > p {
   color: var(--grey-dark);
-  font: 9px/1.5 var(--sans);
+  font: 12px/1.65 var(--sans);
 }
 
 .payment-choice {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
-  padding: 0 10px;
+  min-height: 48px;
+  padding: 0 12px;
   border: 1px solid var(--line-light);
   border-radius: 7px;
   color: var(--ink);
-  font: 11px var(--sans);
+  font: 14px var(--sans);
   cursor: pointer;
 }
 
@@ -3725,11 +3725,11 @@ dd {
 .demo-notice {
   display: flex;
   gap: 9px;
-  padding: 10px;
+  padding: 14px;
   border-radius: 7px;
   background: rgba(180, 145, 87, 0.12);
   color: var(--grey-dark);
-  font: 10px/1.5 var(--sans);
+  font: 14px/1.6 var(--sans);
 }
 
 .demo-notice strong {
@@ -3737,12 +3737,12 @@ dd {
 }
 
 .place-order {
-  min-height: 44px;
+  min-height: 54px;
   border: 0;
   border-radius: 999px;
   background: var(--ink);
   color: var(--cream);
-  font: 10px var(--mono);
+  font: 13px var(--mono);
   cursor: pointer;
 }
 
@@ -3751,7 +3751,7 @@ dd {
   border: 0;
   background: transparent;
   color: var(--grey-dark);
-  font: 10px var(--mono);
+  font: 12px var(--mono);
   cursor: pointer;
 }
 
@@ -4715,3 +4715,4 @@ dd {
     transform: none;
   }
 }
+

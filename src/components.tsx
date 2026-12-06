@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { products, price, type Product } from './data/products'
 import type { useCart } from './hooks/useCart'
 import type { OrderHistoryEntry, PaymentMethod, ProfileDetails } from './hooks/useProfile'
@@ -11,8 +11,56 @@ const paymentMethodLabels: Record<PaymentMethod, string> = {
   cod: 'Cash on delivery · demo',
 }
 
+function animateProductToBag(source: HTMLImageElement | null) {
+  if (!source || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const bag = document.querySelector<HTMLElement>('.bag-button .bag-icon')
+  if (!bag) return
+  const from = source.getBoundingClientRect()
+  const to = bag.getBoundingClientRect()
+  if (!from.width || !from.height || !to.width || !to.height) return
+
+  const image = source.cloneNode(false) as HTMLImageElement
+  image.className = 'cart-flight-image'
+  image.alt = ''
+  image.setAttribute('aria-hidden', 'true')
+  Object.assign(image.style, {
+    position: 'fixed',
+    zIndex: '11000',
+    left: `${from.left}px`,
+    top: `${from.top}px`,
+    width: `${from.width}px`,
+    height: `${from.height}px`,
+    objectFit: 'cover',
+    borderRadius: '10px',
+    pointerEvents: 'none',
+    transformOrigin: 'center center',
+    boxShadow: '0 16px 36px rgba(33, 27, 22, 0.28)',
+  })
+  document.body.appendChild(image)
+
+  if (typeof image.animate !== 'function') {
+    image.remove()
+    return
+  }
+
+  const deltaX = to.left + to.width / 2 - (from.left + from.width / 2)
+  const deltaY = to.top + to.height / 2 - (from.top + from.height / 2)
+  const scale = Math.max(0.08, Math.min(0.2, to.width / from.width))
+  const flight = image.animate([
+    { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+    { offset: 0.72, transform: `translate3d(${deltaX * 0.72}px, ${deltaY * 0.72}px, 0) scale(0.3)`, opacity: 1 },
+    { transform: `translate3d(${deltaX}px, ${deltaY}px, 0) scale(${scale})`, opacity: 0 },
+  ], { duration: 520, easing: 'cubic-bezier(0.55, 0, 0.85, 0.35)', fill: 'forwards' })
+  flight.onfinish = () => {
+    image.remove()
+    bag.classList.add('is-receiving')
+    window.setTimeout(() => bag.classList.remove('is-receiving'), 420)
+  }
+  flight.oncancel = () => image.remove()
+}
+
 function BrandMark({ className = '' }: { className?: string }) {
-  return <svg className={`brand-mark ${className}`} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+  return <svg className={`brand-mark ${className}`} viewBox="0 0 48 48" aria-hidden="true" focusable="false" data-magnetic>
     <circle className="brand-mark-orbit" cx="22" cy="26" r="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="87 14" transform="rotate(-38 22 26)" />
     <circle className="brand-mark-core" cx="22" cy="26" r="9" />
     <path className="brand-mark-u" d="M17.5 22v5.3c0 2.8 1.8 4.7 4.5 4.7s4.5-1.9 4.5-4.7V22" />
@@ -23,7 +71,7 @@ function BrandMark({ className = '' }: { className?: string }) {
 }
 
 function BagIcon({ count, className = '' }: { count: number; className?: string }) {
-  return <svg className={`bag-icon ${className}`} viewBox="0 0 38 38" aria-hidden="true" focusable="false">
+  return <svg className={`bag-icon ${className}`} viewBox="0 0 38 38" aria-hidden="true" focusable="false" data-magnetic>
     <path className="bag-icon-orbit" d="M6.5 18.5c0-7.1 5.4-12.7 12.5-12.7s12.5 5.6 12.5 12.7" />
     <path className="bag-icon-handle" d="M12.5 17v-3.2c0-3.7 2.9-6.7 6.5-6.7s6.5 3 6.5 6.7V17" />
     <path className="bag-icon-body" d="M8.2 16.2h21.6l-1.7 15.3H9.9z" />
@@ -35,7 +83,7 @@ function BagIcon({ count, className = '' }: { count: number; className?: string 
 }
 
 function NavigationIcon({ kind }: { kind: 'shop' | 'philosophy' | 'discover' }) {
-  return <svg className={`nav-symbol nav-symbol--${kind}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  return <svg className={`nav-symbol nav-symbol--${kind}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-magnetic>
     {kind === 'shop' && <>
       <path d="M5 5.5h14v14H5z" />
       <path d="m12 8.5 3.5 3.5-3.5 3.5L8.5 12z" />
@@ -99,7 +147,7 @@ export function BrandIntro() {
       { offset: 0.58, transform: 'scale(2.45) rotate(4deg)', opacity: 1 },
       { offset: 0.82, transform: 'scale(1.96) rotate(-1deg)', opacity: 1 },
       { transform: 'scale(2.12) rotate(0)', opacity: 1 },
-    ], { duration: 1000, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' })
+    ], { duration: 760, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' })
 
     pop.onfinish = () => {
       if (disposed) return
@@ -111,16 +159,16 @@ export function BrandIntro() {
           { left: `${startLeft}px`, top: `${startTop}px`, transform: 'scale(2.12) rotate(0)' },
           { offset: 0.68, left: `${arcLeft}px`, top: `${arcTop}px`, transform: 'scale(1.42) rotate(7deg)' },
           { left: `${target.left}px`, top: `${target.top}px`, transform: 'scale(1) rotate(0)' },
-        ], { duration: 1250, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' })
+        ], { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' })
         reveal = backdrop.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: 1250,
+          duration: 900,
           easing: 'ease-out',
           fill: 'forwards',
         })
         travel.onfinish = () => {
           if (!disposed) setVisible(false)
         }
-      }, 720)
+      }, 320)
     }
 
     return () => {
@@ -136,7 +184,7 @@ export function BrandIntro() {
   return <div ref={layerRef} className="brand-intro" aria-hidden="true">
     <div ref={backdropRef} className="brand-intro-backdrop" />
     <div className="brand-intro-aura" />
-    <p className="brand-intro-caption">EXTRAORDINARY THINGS · ABSOLUTELY NO PURPOSE</p>
+    <p className="brand-intro-caption">PREPARING ABSOLUTELY NOTHING...</p>
     <div ref={logoRef} className="wordmark brand-intro-lockup">
       <BrandMark />
       <span className="wordmark-type"><span className="wordmark-kicker">THE</span><span className="wordmark-title">USELESS<span>®</span></span></span>
@@ -146,77 +194,44 @@ export function BrandIntro() {
 
 export function CursorFollower() {
   const cursorRef = useRef<HTMLDivElement>(null)
-  const particleLayerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches
       || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const cursor = cursorRef.current
-    const particleLayer = particleLayerRef.current
     const dot = cursor?.querySelector<HTMLElement>('.cursor-dot')
     const ring = cursor?.querySelector<HTMLElement>('.cursor-ring')
     const label = cursor?.querySelector<HTMLElement>('.cursor-label')
-    if (!cursor || !particleLayer || !dot || !ring || !label) return
+    if (!cursor || !dot || !ring || !label) return
 
-    let mouseX = -100
-    let mouseY = -100
-    let ringX = -100
-    let ringY = -100
-    let animationFrame = 0
-    let lastParticleAt = Number.NEGATIVE_INFINITY
-    let particleCount = 0
-
-    const animate = () => {
-      ringX += (mouseX - ringX) * 0.18
-      ringY += (mouseY - ringY) * 0.18
-      dot.style.left = `${mouseX}px`
-      dot.style.top = `${mouseY}px`
-      ring.style.left = `${ringX}px`
-      ring.style.top = `${ringY}px`
-      if (Math.abs(mouseX - ringX) > 0.2 || Math.abs(mouseY - ringY) > 0.2) {
-        animationFrame = window.requestAnimationFrame(animate)
-      } else {
-        animationFrame = 0
-      }
-    }
+    let cursorState = ''
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return
-      mouseX = event.clientX
-      mouseY = event.clientY
+      const { clientX, clientY } = event
+      const position = `translate3d(${clientX}px, ${clientY}px, 0) translate(-50%, -50%)`
+      dot.style.transform = position
+      ring.style.transform = position
       cursor.classList.add('is-active')
-      if (!animationFrame) animationFrame = window.requestAnimationFrame(animate)
-
-      const now = window.performance.now()
-      if (now - lastParticleAt >= 110) {
-        lastParticleAt = now
-        const index = particleCount++
-        const particle = document.createElement('span')
-        particle.className = `cursor-particle ${index % 3 === 0 ? 'cursor-particle--drop' : 'cursor-particle--leaf'}`
-        particle.style.left = `${event.clientX}px`
-        particle.style.top = `${event.clientY}px`
-        particle.style.setProperty('--particle-drift', `${((index % 5) - 2) * 8}px`)
-        particle.style.setProperty('--particle-fall', `${20 + (index % 3) * 8}px`)
-        particle.style.setProperty('--particle-spin', `${index % 2 === 0 ? 75 : -75}deg`)
-        particle.addEventListener('animationend', () => particle.remove(), { once: true })
-        particleLayer.appendChild(particle)
-      }
 
       const target = event.target instanceof Element ? event.target : null
       const labeled = target?.closest<HTMLElement>('[data-cursor]')
       const interactive = target?.closest('a, button, label, input, select, textarea, [role="button"]')
-      if (labeled) {
-        label.textContent = labeled.dataset.cursor ?? ''
-        cursor.classList.add('has-label', 'is-hovering')
-      } else {
-        label.textContent = ''
-        cursor.classList.toggle('is-hovering', Boolean(interactive))
-        cursor.classList.remove('has-label')
+      const nextLabel = labeled?.dataset.cursor ?? ''
+      const nextState = `${nextLabel}|${Boolean(interactive)}`
+      if (nextState !== cursorState) {
+        cursorState = nextState
+        label.textContent = nextLabel
+        cursor.classList.toggle('has-label', Boolean(nextLabel))
+        cursor.classList.toggle('is-hovering', Boolean(nextLabel) || Boolean(interactive))
       }
     }
 
-    const hideCursor = () => cursor.classList.remove('is-active', 'has-label', 'is-hovering')
+    const hideCursor = () => {
+      cursor.classList.remove('is-active', 'has-label', 'is-hovering')
+      cursorState = ''
+    }
     document.addEventListener('pointermove', onPointerMove)
     document.addEventListener('pointerleave', hideCursor)
     window.addEventListener('blur', hideCursor)
@@ -224,12 +239,10 @@ export function CursorFollower() {
       document.removeEventListener('pointermove', onPointerMove)
       document.removeEventListener('pointerleave', hideCursor)
       window.removeEventListener('blur', hideCursor)
-      if (animationFrame) window.cancelAnimationFrame(animationFrame)
     }
   }, [])
 
   return <div ref={cursorRef} className="custom-cursor" aria-hidden="true">
-    <div ref={particleLayerRef} className="cursor-particle-layer" />
     <span className="cursor-dot" />
     <span className="cursor-ring"><i className="cursor-label" /></span>
   </div>
@@ -264,7 +277,7 @@ export function Header({ count, onCart, signedIn, onProfileOpen }: {
         <a href="#discover" onClick={closeMenu}><NavigationIcon kind="discover" />Discover</a>
       </nav>
       <div className="header-actions"><button className="account-button" type="button" onClick={onProfileOpen} aria-label={signedIn ? 'Open account' : 'Sign in'} title={signedIn ? 'Open account' : 'Sign in'} aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 21a7 7 0 0 1 14 0" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" data-magnetic><circle cx="12" cy="8" r="3.5" /><path d="M5 21a7 7 0 0 1 14 0" /></svg>
         <span>{signedIn ? 'Account' : 'Sign in'}</span>
       </button><button className={`bag-button ${count > 0 ? 'is-filled' : ''}`} type="button" onClick={onCart} aria-label={`Open shopping bag, ${count} ${count === 1 ? 'item' : 'items'}`}>
         <span className="bag-label">Your bag</span>
@@ -272,7 +285,7 @@ export function Header({ count, onCart, signedIn, onProfileOpen }: {
         <span className="sr-only" aria-live="polite">{count}</span>
         <span className="bag-arrow" aria-hidden="true">↗</span>
       </button>
-      <button className="mobile-menu-button" type="button" aria-controls="mobile-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}><span className="hamburger-lines" /><span className="sr-only">{menuOpen ? 'Close navigation' : 'Open navigation'}</span></button></div>
+      <button className="mobile-menu-button" type="button" aria-controls="mobile-navigation" aria-expanded={menuOpen} data-magnetic onClick={() => setMenuOpen((value) => !value)}><span className="hamburger-lines" /><span className="sr-only">{menuOpen ? 'Close navigation' : 'Open navigation'}</span></button></div>
       <div className="scroll-progress" aria-hidden="true"><span ref={progressRef} /></div>
     </header>
   </>
@@ -312,15 +325,15 @@ export function BottomNavigation({ onProfileOpen, profileOpen, signedIn }: {
 
   return <nav className="bottom-navigation" aria-label="Primary navigation">
     <a className={active === 'home' ? 'is-active' : ''} href="#top" onClick={goHome} aria-current={active === 'home' ? 'page' : undefined}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" data-magnetic><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" /></svg>
       <span>Home</span>
     </a>
     <a className={active === 'shop' ? 'is-active' : ''} href="#objects-title" aria-current={active === 'shop' ? 'page' : undefined}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" data-magnetic><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></svg>
       <span>Shop</span>
     </a>
     <button className={active === 'profile' ? 'is-active' : ''} type="button" onClick={() => { setActive('profile'); onProfileOpen() }} aria-haspopup="dialog" aria-expanded={profileOpen}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 21a7 7 0 0 1 14 0" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" data-magnetic><circle cx="12" cy="8" r="3.5" /><path d="M5 21a7 7 0 0 1 14 0" /></svg>
       <span>{signedIn ? 'Account' : 'Sign in'}</span>
     </button>
   </nav>
@@ -394,10 +407,27 @@ export function ProductCard({ product, onDetails, onAdd }: { product: Product; o
   }, [])
 
   const handleAdd = () => {
+    animateProductToBag(cardRef.current?.querySelector<HTMLImageElement>('.product-image img') ?? null)
     onAdd(product.id)
     setJustAdded(true)
     if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     timerRef.current = window.setTimeout(() => setJustAdded(false), 1600)
+  }
+
+  const handleCardPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const card = event.currentTarget
+    const bounds = card.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
+    const horizontal = ((event.clientX - bounds.left) / bounds.width) * 2 - 1
+    const vertical = ((event.clientY - bounds.top) / bounds.height) * 2 - 1
+    card.style.setProperty('--product-tilt-x', `${-vertical * 5}deg`)
+    card.style.setProperty('--product-tilt-y', `${horizontal * 5}deg`)
+  }
+
+  const resetCardTilt = (event: ReactPointerEvent<HTMLElement>) => {
+    event.currentTarget.style.setProperty('--product-tilt-x', '0deg')
+    event.currentTarget.style.setProperty('--product-tilt-y', '0deg')
   }
 
   const classMap: Record<string, string> = {
@@ -412,7 +442,7 @@ export function ProductCard({ product, onDetails, onAdd }: { product: Product; o
     'dual-drivers': 'product-card--square-elevated product-card--low',
     sakura: 'product-card--portrait-inset product-card--offset-small product-card--sakura',
   }
-  return <article ref={cardRef} className={`product-card ${classMap[product.id] ?? ''}`} id={`product-${product.id}`} data-reveal>
+  return <article ref={cardRef} className={`product-card ${classMap[product.id] ?? ''}`} id={`product-${product.id}`} data-reveal onPointerMove={handleCardPointerMove} onPointerLeave={resetCardTilt}>
     <button className="product-image" type="button" data-cursor="VIEW" onClick={() => onDetails(product)} aria-label={`View details for ${product.name}`}><img src={product.image} alt={product.name} loading="lazy" /><span className="product-index">NO. {String(products.indexOf(product) + 1).padStart(3, '0')}</span><span className="product-tag">{product.tag}</span><span className="product-quick">VIEW OBJECT <span className="btn-arrow" aria-hidden="true">↗</span></span></button>
     <div className="product-info">
       <div className="product-header-row">
@@ -430,7 +460,7 @@ export function ProductCard({ product, onDetails, onAdd }: { product: Product; o
           aria-label={`Add ${product.name} to bag`}
         >
           <span>{justAdded ? 'Added to bag' : 'Add to bag'}</span>
-          <span className="add-button-icon" aria-hidden="true">{justAdded ? '✓' : '+'}</span>
+          <span className="add-button-icon" aria-hidden="true"><span>{justAdded ? '✓' : '+'}</span></span>
         </button>
         <button className="details-button" type="button" onClick={() => onDetails(product)}>Details ↗</button>
       </div>
@@ -518,7 +548,7 @@ export function SurpriseMe({ onDetails, onAdd }: { onDetails: (product: Product)
       setRevealing(false)
     }, 250)
   }
-  return <section className="surprise section-pad section-cream" id="discover" aria-labelledby="surprise-title"><div className="surprise-art"><div className="surprise-mat"><div className="surprise-window"><img src={choice?.image ?? products[4].image} alt={choice?.name ?? 'A beautifully presented box containing nothing'} className={revealing ? 'is-revealing' : ''} loading="lazy" /></div></div><span className="surprise-orbit" aria-hidden="true">✳</span></div><div className="surprise-copy"><p className="eyebrow"><i /> DECISIONS ARE OVERRATED</p><span className="section-number">02.5 / A FATEFUL CHOICE</span><h2 id="surprise-title">Surprise<br /><em>me.</em></h2><p>{choice ? choice.description : 'Let the universe decide what you didn’t know you didn’t need. The universe has questionable taste.'}</p><button className="btn btn--dark surprise-button" type="button" onClick={reveal} disabled={revealing}>{revealing ? 'Consulting the void…' : choice ? 'Another questionable choice' : 'Find my unnecessary thing'} <span className="btn-arrow">{choice && !revealing ? '↻' : '↗'}</span></button>{choice && <div className={`surprise-result is-visible ${revealing ? 'is-leaving' : ''}`}><img src={choice.image} alt="" /><div><span>THE UNIVERSE HAS DECIDED</span><strong>{choice.name}</strong><small>{price(choice.price)}</small></div><button className="surprise-add" onClick={() => onAdd(choice.id)} aria-label={`Add ${choice.name} to bag`}>+</button><button className="surprise-details" onClick={() => onDetails(choice)}>Details ↗</button></div>}</div></section>
+  return <section className="surprise section-pad section-cream" id="discover" aria-labelledby="surprise-title"><div className="surprise-art"><div className="surprise-mat"><div className="surprise-window"><img src={choice?.image ?? products[4].image} alt={choice?.name ?? 'A beautifully presented box containing nothing'} className={revealing ? 'is-revealing' : ''} loading="lazy" /></div></div><span className="surprise-orbit" aria-hidden="true">✳</span></div><div className="surprise-copy"><p className="eyebrow"><i /> DECISIONS ARE OVERRATED</p><span className="section-number">02.5 / A FATEFUL CHOICE</span><h2 id="surprise-title">Surprise<br /><em>me.</em></h2><p>{choice ? choice.description : 'Let the universe decide what you didn’t know you didn’t need. The universe has questionable taste.'}</p><button className="btn btn--dark surprise-button" type="button" onClick={reveal} disabled={revealing}>{revealing ? 'Consulting the void…' : choice ? 'Another questionable choice' : 'Find my unnecessary thing'} <span className="btn-arrow">{choice && !revealing ? '↻' : '↗'}</span></button>{choice && <div className={`surprise-result is-visible ${revealing ? 'is-leaving' : ''}`}><img src={choice.image} alt="" /><div><span>THE UNIVERSE HAS DECIDED</span><strong>{choice.name}</strong><small>{price(choice.price)}</small></div><button className="surprise-add" onClick={(event) => { animateProductToBag(event.currentTarget.closest('.surprise-result')?.querySelector<HTMLImageElement>('img') ?? null); onAdd(choice.id) }} aria-label={`Add ${choice.name} to bag`}>+</button><button className="surprise-details" onClick={() => onDetails(choice)}>Details ↗</button></div>}</div></section>
 }
 
 export function SignatureFeature() {
@@ -576,7 +606,7 @@ export function UselessnessIndex({ onDetails, onAdd }: { onDetails: (product: Pr
 
   const back = () => { setLeaving(true); window.setTimeout(() => { setStep((current) => Math.max(0, current - 1)); setLeaving(false) }, 180) }
   const restart = () => { setOutcome(null); setAnswers([]); setStep(0); setScore(0); setCalculating(false) }
-  return <section className="index-section section-pad section-dark" id="index" aria-labelledby="index-title"><div className="ambient-glow ambient-glow--index" aria-hidden="true" /><div className="section-meta"><span>03 — THE SCIENCE OF NOTHING</span><span>PEER REVIEWED BY NO ONE</span></div><div className="index-layout"><div className="index-intro"><p className="eyebrow"><i /> THE USELESSNESS INDEX™</p><h2 id="index-title">How much<br />nothing are<br /><em>you?</em></h2><p>Three questions. A highly dubious scientific assessment. One product that understands you exactly as little as you understand yourself.</p><div className="index-decoration" aria-hidden="true"><span>U</span><b>™</b></div></div><div className="assessment-panel"><div className="quiz-progress" aria-label={`Question ${outcome ? 3 : step + 1} of 3`}><div className="quiz-progress-track"><span style={{ width: `${progress}%` }} /></div><span>{outcome ? 'ASSESSMENT COMPLETE' : `0${step + 1} / 03`}</span></div>{!outcome ? <div className={`quiz-question ${leaving ? 'is-leaving' : ''}`} key={step}><p className="quiz-prompt"><span>0{step + 1}</span>{quizQuestions[step].prompt}</p><div className="quiz-answers">{quizQuestions[step].answers.map((answer, index) => <button key={answer} className={`quiz-answer ${answers[step] === index + 1 ? 'is-selected' : ''}`} type="button" onClick={() => choose(index + 1)}><span className="answer-dot" />{answer}<span className="answer-arrow">↗</span></button>)}</div><div className="quiz-controls">{step > 0 ? <button className="quiz-back" type="button" onClick={back}>← Back one question</button> : <span>CHOOSE YOUR MOST ACCURATE NONSENSE</span>}{calculating && <span>ASSESSING YOUR POINTLESSNESS…</span>}</div></div> : <div className="quiz-result is-visible"><div className="score-ring"><strong>{score}</strong><span>INDEX</span></div><div className="score-copy"><span>YOUR COMPLETELY UNOFFICIAL RESULT</span><h3>{outcome.title}</h3><p>{outcome.copy}</p><button className="quiz-match" type="button" onClick={() => onDetails(outcome.product)}>YOUR MATCH: {outcome.product.name} ↗</button></div><div className="quiz-recommendation"><img src={outcome.product.image} alt="" /><div><span>PERSONALLY POINTLESS FOR YOU</span><strong>{outcome.product.name}</strong><small>{price(outcome.product.price)}</small></div><button className="quiz-add" onClick={() => onAdd(outcome.product.id)} aria-label={`Add ${outcome.product.name} to bag`}>+</button></div><button className="quiz-restart" type="button" onClick={restart}>TAKE THE ASSESSMENT AGAIN ↻</button></div>}</div></div></section>
+  return <section className="index-section section-pad section-dark" id="index" aria-labelledby="index-title"><div className="ambient-glow ambient-glow--index" aria-hidden="true" /><div className="section-meta"><span>03 — THE SCIENCE OF NOTHING</span><span>PEER REVIEWED BY NO ONE</span></div><div className="index-layout"><div className="index-intro"><p className="eyebrow"><i /> THE USELESSNESS INDEX™</p><h2 id="index-title">How much<br />nothing are<br /><em>you?</em></h2><p>Three questions. A highly dubious scientific assessment. One product that understands you exactly as little as you understand yourself.</p><div className="index-decoration" aria-hidden="true"><span>U</span><b>™</b></div></div><div className="assessment-panel"><div className="quiz-progress" aria-label={`Question ${outcome ? 3 : step + 1} of 3`}><div className="quiz-progress-track"><span style={{ width: `${progress}%` }} /></div><span>{outcome ? 'ASSESSMENT COMPLETE' : `0${step + 1} / 03`}</span></div>{!outcome ? <div className={`quiz-question ${leaving ? 'is-leaving' : ''}`} key={step}><p className="quiz-prompt"><span>0{step + 1}</span>{quizQuestions[step].prompt}</p><div className="quiz-answers">{quizQuestions[step].answers.map((answer, index) => <button key={answer} className={`quiz-answer ${answers[step] === index + 1 ? 'is-selected' : ''}`} type="button" onClick={() => choose(index + 1)}><span className="answer-dot" />{answer}<span className="answer-arrow">↗</span></button>)}</div><div className="quiz-controls">{step > 0 ? <button className="quiz-back" type="button" onClick={back}>← Back one question</button> : <span>CHOOSE YOUR MOST ACCURATE NONSENSE</span>}{calculating && <span>ASSESSING YOUR POINTLESSNESS…</span>}</div></div> : <div className="quiz-result is-visible"><div className="score-ring"><strong>{score}</strong><span>INDEX</span></div><div className="score-copy"><span>YOUR COMPLETELY UNOFFICIAL RESULT</span><h3>{outcome.title}</h3><p>{outcome.copy}</p><button className="quiz-match" type="button" onClick={() => onDetails(outcome.product)}>YOUR MATCH: {outcome.product.name} ↗</button></div><div className="quiz-recommendation"><img src={outcome.product.image} alt="" /><div><span>PERSONALLY POINTLESS FOR YOU</span><strong>{outcome.product.name}</strong><small>{price(outcome.product.price)}</small></div><button className="quiz-add" onClick={(event) => { animateProductToBag(event.currentTarget.closest('.quiz-recommendation')?.querySelector<HTMLImageElement>('img') ?? null); onAdd(outcome.product.id) }} aria-label={`Add ${outcome.product.name} to bag`}>+</button></div><button className="quiz-restart" type="button" onClick={restart}>TAKE THE ASSESSMENT AGAIN ↻</button></div>}</div></div></section>
 }
 
 export function Reviews() {
@@ -584,21 +614,32 @@ export function Reviews() {
 }
 
 export function Footer() {
-  return <footer className="site-footer"><div className="footer-top"><div className="footer-brand-col"><a className="footer-brand" href="#top"><BrandMark /><span className="footer-brand-type">THE USELESS<span>®</span></span></a><span className="footer-tagline">Extraordinary things.<br />Absolutely no purpose.</span></div><nav aria-label="Footer navigation"><a href="#objects-title">Shop</a><a href="#manifesto">Our philosophy</a><a href="#index">Uselessness Index</a><a href="#discover">Surprise me</a><a href="mailto:hello@theuseless.example">Say hello</a></nav><span className="footer-note">MADE WITH CARE.<br />FOR NO PARTICULAR REASON.</span></div><div className="footer-bottom"><span>© 2026 THE USELESS® — A COMPLETELY UNNECESSARY COMPANY</span><div className="social-links"><a href="https://instagram.com" target="_blank" rel="noreferrer">INSTAGRAM ↗</a><a href="https://pinterest.com" target="_blank" rel="noreferrer">PINTEREST ↗</a></div><a href="#top" className="back-top">BACK TO TOP ↑</a></div></footer>
+  const [newsletterMessage, setNewsletterMessage] = useState('')
+  const subscribe = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setNewsletterMessage('There is no mailing list. Your inbox is safe.')
+  }
+
+  return <footer className="site-footer"><div className="footer-top"><div className="footer-brand-col"><a className="footer-brand" href="#top"><BrandMark /><span className="footer-brand-type">THE USELESS<span>®</span></span></a><span className="footer-tagline">Extraordinary things.<br />Absolutely no purpose.</span></div><nav aria-label="Footer navigation"><a href="#objects-title">Shop</a><a href="#manifesto">Our philosophy</a><a href="#index">Uselessness Index</a><a href="#discover">Surprise me</a><a href="mailto:hello@theuseless.example">Say hello</a></nav><span className="footer-note">MADE WITH CARE.<br />FOR NO PARTICULAR REASON.</span></div><div className="footer-newsletter"><div><p className="eyebrow">OCCASIONAL CORRESPONDENCE</p><h2>A letter about <em>nothing.</em></h2><p>No list exists yet. We will not store or send your address.</p></div><form onSubmit={subscribe}><label className="sr-only" htmlFor="newsletter-email">Your email address</label><input id="newsletter-email" type="email" placeholder="you@somewhere.com" required /><button type="submit">Keep me posted <span aria-hidden="true">↗</span></button><span className="newsletter-message" role="status" aria-live="polite">{newsletterMessage}</span></form></div><div className="footer-bottom"><span>© 2026 THE USELESS® — A COMPLETELY UNNECESSARY COMPANY</span><div className="social-links"><a href="https://instagram.com" target="_blank" rel="noreferrer">INSTAGRAM ↗</a><a href="https://pinterest.com" target="_blank" rel="noreferrer">PINTEREST ↗</a></div><a href="#top" className="back-top">BACK TO TOP ↑</a></div></footer>
 }
 
 export function ProductDialog({ product, onClose, onAdd, onDetails }: { product: Product | null; onClose: () => void; onAdd: (id: string) => void; onDetails: (product: Product) => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState(0)
+  const [quantity, setQuantity] = useState(1)
   const views = useMemo(() => ['FULL OBJECT', 'CLOSER LOOK', 'STUDIO VIEW'], [])
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
-    if (product && !dialog.open) { setView(0); dialog.showModal() }
+    if (product) {
+      setView(0)
+      setQuantity(1)
+      if (!dialog.open) dialog.showModal()
+    }
     else if (!product && dialog.open) dialog.close()
   }, [product])
   return <dialog ref={dialogRef} className="product-dialog" aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === dialogRef.current) onClose() }}>
-    {product && <><button className="dialog-close" type="button" aria-label="Close product details" onClick={onClose}>×</button><div className="dialog-gallery"><div className={`dialog-photo dialog-photo--view-${view}`}><img src={product.image} alt={product.name} /></div><span className="gallery-label">{views[view]} · NO. {String(products.indexOf(product) + 1).padStart(3, '0')}</span><div className="gallery-controls" role="group" aria-label="Product photo views">{views.map((label, index) => <button key={label} type="button" aria-label={label} aria-pressed={view === index} className={view === index ? 'is-active' : ''} onClick={() => setView(index)}><span className={`gallery-thumb gallery-thumb--${index}`}><img src={product.image} alt="" /></span></button>)}</div></div><div className="dialog-copy"><p className="eyebrow"><i /> {product.tag}</p><h2 id="dialog-title">{product.name}</h2><p className="dialog-description">{product.detail}</p><div className="detail-score"><div className="detail-score-heading"><span>UNUSEFULNESS METER™</span><b>{product.score}%</b></div><div className="detail-score-track"><span style={{ width: `${product.score}%` }} /></div><small>Tested by absolutely nobody.</small></div><p className="dialog-recommendation">A fine companion to <button type="button" onClick={() => onDetails(products[(products.indexOf(product) + 1) % products.length])}>{products[(products.indexOf(product) + 1) % products.length].name} ↗</button></p><div className="dialog-bottom"><strong className="dialog-price">{price(product.price)}</strong><button className="dialog-add" type="button" onClick={() => { onAdd(product.id); onClose() }}>Add to bag <span>+</span></button></div></div></>}
+    {product && <><button className="dialog-close" type="button" aria-label="Close product details" onClick={onClose}>×</button><div className="dialog-gallery"><div className={`dialog-photo dialog-photo--view-${view}`}><img src={product.image} alt={product.name} /></div><span className="gallery-label">{views[view]} · NO. {String(products.indexOf(product) + 1).padStart(3, '0')}</span><div className="gallery-controls" role="group" aria-label="Product photo views">{views.map((label, index) => <button key={label} type="button" aria-label={label} aria-pressed={view === index} className={view === index ? 'is-active' : ''} onClick={() => setView(index)}><span className={`gallery-thumb gallery-thumb--${index}`}><img src={product.image} alt="" /></span></button>)}</div></div><div className="dialog-copy"><p className="eyebrow"><i /> {product.tag}</p><h2 id="dialog-title">{product.name}</h2><p className="dialog-description">{product.detail}</p><div className="detail-score"><div className="detail-score-heading"><span>UNUSEFULNESS METER™</span><b>{product.score}%</b></div><div className="detail-score-track"><span style={{ width: `${product.score}%` }} /></div><small>Tested by absolutely nobody.</small></div><p className="dialog-recommendation">A fine companion to <button type="button" onClick={() => onDetails(products[(products.indexOf(product) + 1) % products.length])}>{products[(products.indexOf(product) + 1) % products.length].name} ↗</button></p><div className="dialog-purchase"><div className="dialog-quantity" aria-label="Choose quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((current) => Math.max(1, current - 1))}>−</button><output aria-live="polite" aria-label="Selected quantity">{quantity}</output><button type="button" aria-label="Increase quantity" onClick={() => setQuantity((current) => Math.min(99, current + 1))}>+</button></div><div className="dialog-bottom"><strong className="dialog-price">{price(product.price * quantity)}</strong><button className="dialog-add" type="button" onClick={() => { animateProductToBag(dialogRef.current?.querySelector<HTMLImageElement>('.dialog-photo img') ?? null); for (let index = 0; index < quantity; index += 1) onAdd(product.id); onClose() }}>Add {quantity > 1 ? `${quantity} to bag` : 'to bag'} <span>+</span></button></div></div></div></>}
   </dialog>
 }
 

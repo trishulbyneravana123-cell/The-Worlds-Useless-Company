@@ -1,9 +1,30 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeAll } from 'vitest'
 
+function installLocalStorageFallback() {
+  try {
+    if (window.localStorage) return
+  } catch {
+    // Fall through to the in-memory implementation if the browser storage getter is blocked.
+  }
+
+  const values = new Map<string, string>()
+  const storage: Storage = {
+    get length() { return values.size },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(String(key)) ?? null,
+    key: (index) => [...values.keys()][index] ?? null,
+    removeItem: (key) => { values.delete(String(key)) },
+    setItem: (key, value) => { values.set(String(key), String(value)) },
+  }
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: storage })
+}
+
+installLocalStorageFallback()
+
 afterEach(() => {
   cleanup()
-  localStorage.clear()
+  window.localStorage.clear()
 })
 
 beforeAll(() => {
