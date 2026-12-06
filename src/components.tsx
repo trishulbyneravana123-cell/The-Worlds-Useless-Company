@@ -194,18 +194,22 @@ export function BrandIntro() {
 
 export function CursorFollower() {
   const cursorRef = useRef<HTMLDivElement>(null)
+  const particleLayerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches
       || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const cursor = cursorRef.current
+    const particleLayer = particleLayerRef.current
     const dot = cursor?.querySelector<HTMLElement>('.cursor-dot')
     const ring = cursor?.querySelector<HTMLElement>('.cursor-ring')
     const label = cursor?.querySelector<HTMLElement>('.cursor-label')
-    if (!cursor || !dot || !ring || !label) return
+    if (!cursor || !particleLayer || !dot || !ring || !label) return
 
     let cursorState = ''
+    let lastLeafAt = Number.NEGATIVE_INFINITY
+    let leafCount = 0
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return
@@ -214,6 +218,21 @@ export function CursorFollower() {
       dot.style.transform = position
       ring.style.transform = position
       cursor.classList.add('is-active')
+
+      const now = window.performance.now()
+      if (now - lastLeafAt >= 220) {
+        lastLeafAt = now
+        const leaf = document.createElement('span')
+        leaf.className = 'cursor-particle cursor-particle--leaf'
+        leaf.style.left = `${clientX}px`
+        leaf.style.top = `${clientY}px`
+        leaf.style.setProperty('--particle-drift', `${((leafCount % 5) - 2) * 8}px`)
+        leaf.style.setProperty('--particle-fall', `${20 + (leafCount % 3) * 8}px`)
+        leaf.style.setProperty('--particle-spin', `${leafCount % 2 === 0 ? 75 : -75}deg`)
+        leaf.addEventListener('animationend', () => leaf.remove(), { once: true })
+        particleLayer.appendChild(leaf)
+        leafCount += 1
+      }
 
       const target = event.target instanceof Element ? event.target : null
       const labeled = target?.closest<HTMLElement>('[data-cursor]')
@@ -243,6 +262,7 @@ export function CursorFollower() {
   }, [])
 
   return <div ref={cursorRef} className="custom-cursor" aria-hidden="true">
+    <div ref={particleLayerRef} className="cursor-particle-layer" />
     <span className="cursor-dot" />
     <span className="cursor-ring"><i className="cursor-label" /></span>
   </div>
