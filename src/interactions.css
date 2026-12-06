@@ -961,3 +961,30 @@ button:not(.checkout-close):not(.profile-close):not(.product-image):active {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Soften the remaining square UI edges across the storefront. */
+.product-image,
+.review,
+.quiz-answer,
+.quiz-match,
+.collection-empty,
+.assessment-panel,
+.payment-choice,
+.surprise-mat,
+.checkout-sheet {
+  border-radius: 14px;
+}
+
+.dialog-add,
+.btn--dark:not(.surprise-button),
+.btn--lime {
+  border-radius: 999px;
+}
+
+.checkout-form input:not([type="radio"]),
+.profile-form input,
+.collection-search input,
+.collection-sort select,
+.footer-newsletter input {
+  border-radius: 10px;
+}
